@@ -3467,7 +3467,6 @@ strong, b { font-weight: 620; }
   padding: 10px 10px 14px;
   border-right: 1px solid var(--border-subtle);
   background: var(--sidebar-bg);
-  transition: width var(--dur-base) var(--ease-out), flex-basis var(--dur-base) var(--ease-out);
 }
 
 .app-nav ul { flex: 0 0 auto; }
@@ -8059,109 +8058,9 @@ body.tab-bar-open {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  *,
-*::before,
-*::after {
-    animation: none !important;
-    transition: none !important;
-  }
-}
-
 /* -------------------------------------------------------------------------
-   15. Print Layout (Reports & Question Papers)
-   Forces readable black-on-white regardless of active theme, removes app
-   chrome, unrolls scroll containers and sticky headers, and sets page breaks.
+   15. Print Layout — consolidated at end of stylesheet (see bottom @media print)
    ------------------------------------------------------------------------- */
-
-@media print {
-  :root,
-:root[data-theme="dark"],
-:root[data-theme="light"] {
-    color-scheme: light;
-    --bg: #ffffff;
-    --bg-elevated: #ffffff;
-    --bg-sunken: #f5f5f5;
-    --border: #555555;
-    --border-strong: #222222;
-    --text: #000000;
-    --text-muted: #222222;
-    --text-soft: #333333;
-    --accent: #000000;
-    --accent-strong: #000000;
-    --accent-soft: #eeeeee;
-    --on-accent: #ffffff;
-    --ok: #0a4d29;
-    --ok-soft: #eef8f2;
-    --warn: #5c3702;
-    --warn-soft: #fdf6ea;
-    --bad: #7a1217;
-    --bad-soft: #fbf0f0;
-    --info: #103a7d;
-    --info-soft: #eff4fb;
-    --track: var(--bg-sunken);
-    --shadow: none;
-    --shadow-xs: none;
-    --shadow-lg: none;
-  }
-
-  .app-header,
-.app-nav,
-.nav-scrim,
-.runner-bar,
-.runner-nav,
-.kbd-bar,
-.sticky-side,
-.sticky-actions,
-.toast-stack,
-#toastStack,
-.modal-root,
-.tabs,
-.no-print,
-button:not(.option-row) {
-    display: none !important;
-  }
-
-  body,
-.app-body,
-.app-main,
-.view,
-.runner,
-.split-2 {
-    display: block;
-    padding: 0;
-    margin: 0;
-    max-width: none;
-    background: var(--bg);
-    color: var(--text);
-  }
-
-  .table-wrap {
-    overflow: visible;
-  }
-
-  table.data th {
-    position: static;
-  }
-
-  .card,
-.question-card,
-.tile,
-.notice,
-.explanation {
-    break-inside: avoid;
-    page-break-inside: avoid;
-    box-shadow: none;
-    margin-bottom: 12px;
-  }
-
-  h1,
-h2,
-h3 {
-    break-after: avoid;
-    page-break-after: avoid;
-  }
-}
 
 /* -------------------------------------------------------------------------
    16. Shell details added with design v2
@@ -9770,7 +9669,7 @@ body.runner-focus .runner-index { display: none; }
   .desk-row { grid-template-columns: 42px minmax(0, 1fr) auto auto; padding: 18px 22px; }
   .desk-count { grid-column: auto; grid-row: auto; }
   .desk-act .btn { grid-column: auto; grid-row: auto; }
-  .app-header .btn-icon { min-width: 40px; width: 40px; height: 40px; }
+  .app-header .btn-icon { min-width: 44px; width: 44px; height: 44px; }
 }
 @media (max-width: 640px) {
   :root { --header-pad-x: 16px; }
@@ -9850,10 +9749,18 @@ body.runner-focus .runner-index { display: none; }
   .desk-act .btn { min-width: 58px; padding-left: 9px; padding-right: 9px; }
 }
 
+/* Touch devices: guarantee >=44px hit targets regardless of viewport width. */
+@media (pointer: coarse) {
+  .btn, .btn-sm, .queue-actions .btn-sm { min-height: var(--touch-min); }
+  .btn-icon, .app-header .btn-icon { min-width: var(--touch-min); width: var(--touch-min); height: var(--touch-min); }
+}
+
 /* Keep the accessibility modes authoritative after the visual layer. ------ */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
-  .btn:hover:not(:disabled), a.cc-stat:hover { transform: none; }
+  html, body { scroll-behavior: auto !important; }
+  *, *::before, *::after { animation: none !important; }
+  .btn:hover:not(:disabled), a.cc-stat:hover, .question-card:hover { transform: none !important; }
+  .btn, .nav-link, .option-row, .tab, .modal, .toast { transition-property: background-color, border-color, color, opacity !important; transition-duration: var(--dur-fast) !important; }
 }
 @media (forced-colors: active) {
   .cc-hero, .cc-stat, .sheet, .question-card, .option-row, .runner-index, .brand-mark { border: 1px solid CanvasText; }
@@ -9862,14 +9769,45 @@ body.runner-focus .runner-index { display: none; }
   .btn-primary { border: 2px solid ButtonText; }
 }
 @media print {
-  :root { --bg: #ffffff; --bg-elevated: #ffffff; --bg-sunken: #ffffff; --text: #000000; --text-muted: #333333; --text-soft: #444444; --border-subtle: #cccccc; }
-  .app-header, .app-nav, .tab-bar, .runner-bar, .runner-index, .runner-nav, .kbd-bar, .confidence-box, .toast-stack, .modal-root, .screen-actions, .cc-hero-art { display: none !important; }
-  .app-main, body[data-route="runner"] .app-main { padding: 0; }
-  .app-body, .runner, body.runner-focus .runner { display: block; max-width: none; }
-  .question-card, .sheet, .card { border: 0; box-shadow: none; padding: 0; background: none; }
+  :root,
+  :root[data-theme="dark"],
+  :root[data-theme="light"] {
+    color-scheme: light;
+    --bg: #ffffff;
+    --bg-elevated: #ffffff;
+    --bg-sunken: #f5f5f5;
+    --border: #555555;
+    --border-strong: #222222;
+    --border-subtle: #cccccc;
+    --text: #000000;
+    --text-muted: #222222;
+    --text-soft: #333333;
+    --accent: #000000;
+    --accent-strong: #000000;
+    --accent-soft: #eeeeee;
+    --on-accent: #ffffff;
+    --ok: #0a4d29;
+    --ok-soft: #eef8f2;
+    --warn: #5c3702;
+    --warn-soft: #fdf6ea;
+    --bad: #7a1217;
+    --bad-soft: #fbf0f0;
+    --info: #103a7d;
+    --info-soft: #eff4fb;
+    --track: var(--bg-sunken);
+    --shadow: none;
+    --shadow-xs: none;
+    --shadow-lg: none;
+  }
+  .app-header, .app-nav, .nav-scrim, .tab-bar, .runner-bar, .runner-index, .runner-nav, .kbd-bar, .confidence-box, .sticky-side, .sticky-actions, .toast-stack, #toastStack, .modal-root, .tabs, .no-print, .screen-actions, .cc-hero-art, button:not(.option-row) { display: none !important; }
+  body, .app-body, .app-main, body[data-route="runner"] .app-main, .view, .runner, body.runner-focus .runner, .split-2 { display: block; padding: 0; margin: 0; max-width: none; background: var(--bg); color: var(--text); }
+  .table-wrap { overflow: visible; }
+  table.data th { position: static; }
+  .card, .question-card, .tile, .notice, .explanation, .sheet { break-inside: avoid; page-break-inside: avoid; border: 0; box-shadow: none; padding: 0; background: none; margin-bottom: 12px; }
   .question-text, .option-text { color: var(--text); }
   .option-row { break-inside: avoid; border: 1px solid var(--border-subtle); box-shadow: none; background: none; }
   .option-kbd { display: none; }
+  h1, h2, h3 { break-after: avoid; page-break-after: avoid; }
 }
 
 /* Syllabus: keep the study tree ahead of supporting information. */
