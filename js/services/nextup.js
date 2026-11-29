@@ -84,6 +84,8 @@ export async function buildStartOptions({ size = DEFAULT_SESSION_SIZE, includeRe
     options.push({
       id: 'resume',
       kind: 'resume',
+      testId: open.id,
+      unfinishedCount: unfinished.length,
       label: open.label || 'Your unfinished session',
       detail: progress
         ? `${progress.answered} answered · ${progress.unanswered} left · saved ${fmtRelative(open.updated_at)}`
