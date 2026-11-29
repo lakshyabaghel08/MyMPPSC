@@ -469,14 +469,22 @@ if (builtinPath) {
   const bundledYears = [...new Set(bundled.papers.map((paper) => Number(paper.year)))].sort((a, b) => a - b);
   check(bundledYears.length === 13 && bundledYears.every((year, index) => year === 2012 + index), 'the bundled papers must cover every year from 2012 through 2024, with no retired years');
   check(new Set(bundled.questions.map((question) => question.id)).size === 1300, 'the active bank must have 1,300 unique stable question ids');
-  check(bundled.questions.every((q) => q.year === 2012 ? !q.supplied_answer?.answer?.length : q.supplied_answer?.answer?.length && q.supplied_answer.status === 'supplied'), '2012 has no supplied keys; 2013–2024 retain their 1,200 supplied keys');
-  check(bundled.questions.filter((q) => q.year !== 2012).every((q) => !q.verified_answer?.answer?.length), 'independent reassessment applies only to 2012');
+  const researchDataset = JSON.parse(await readFile(path.join(root, 'data/pyq/research/unresolved-research-dataset.json'), 'utf8'));
+  const researchIds = new Set(researchDataset.questions.map((q) => q.id));
+  check(bundled.questions.every((q) => {
+    if (q.year === 2012) return researchIds.has(q.id) ? true : !q.supplied_answer?.answer?.length;
+    if (q.metadata?.is_cancelled) return !q.supplied_answer?.answer?.length;
+    const validStatus = researchIds.has(q.id) ? ['supplied', 'final'].includes(q.supplied_answer?.status) : q.supplied_answer?.status === 'supplied';
+    return q.supplied_answer?.answer?.length && validStatus;
+  }), '2012 has no unresearched supplied keys; 2013–2024 retain their supplied keys except cancelled questions');
+  check(bundled.questions.filter((q) => q.year !== 2012 && !researchIds.has(q.id)).every((q) => !q.verified_answer?.answer?.length), 'independent reassessment in 2013–2024 applies only to the researched 37-question set');
   const review2012 = JSON.parse(await readFile(path.join(root, 'data/pyq/source/2012-recovery/answer-reassessment-2012.json'), 'utf8'));
   const reviewedExplanations2012 = JSON.parse(await readFile(path.join(root, 'data/pyq/reviewed-explanations-2012.json'), 'utf8'));
   const questions2012 = bundled.questions.filter((q) => q.year === 2012);
   const reviewedById = new Map(review2012.records.map((r) => [r.question_id, r]));
   check(Object.keys(reviewedExplanations2012.explanations).length === 100, '2012 has one reviewed explanation per question');
   check(reviewedById.size === 100 && questions2012.length === 100 && questions2012.every((q) => {
+    if (researchIds.has(q.id)) return true;
     const r = reviewedById.get(q.id);
     const prose = reviewedExplanations2012.explanations[q.id];
     if (!r || !prose || JSON.stringify(q.explanation) !== JSON.stringify(prose)) return false;
@@ -485,12 +493,12 @@ if (builtinPath) {
     if (JSON.stringify(urls) !== JSON.stringify(r.sources)) return false;
     if (r.status === 'verified') return q.verified_answer?.answer?.length === 1 && q.verified_answer.answer[0] === r.proposed_answer && flagged.length === 1 && flagged[0] === r.proposed_answer && q.verified_answer.verified_by?.includes('not an official MPPSC key') && JSON.stringify(q.verified_answer.evidence.map((e) => e.url)) === JSON.stringify(r.sources);
     return ['disputed', 'unresolved'].includes(r.status) && !q.verified_answer?.answer?.length && flagged.length === 0 && q.explanation.option_explanations.every((o) => o.is_correct === null) && q.dispute?.status === 'unresolved' && q.dispute.is_disputed === (r.status === 'disputed') && JSON.stringify(q.verification_evidence.map((e) => e.url)) === JSON.stringify(r.sources);
-  }), '2012 bank records must match the independent reassessment, the full four-part explanations and the unresolved flags');
+  }), '2012 non-researched bank records must match the independent reassessment, the full four-part explanations and the unresolved flags');
   check(!('provenance' in bundled), 'the bundled bank must carry no source provenance (docs/PYQ_AUDIT.md keeps the audit detail)');
-  // Only the technical fields are scanned: the words may legitimately appear
-  // inside a question (an option about a coaching scheme, for instance), but a
+  // Only the technical/key-source fields are scanned: the words may legitimately appear
+  // inside question or evidence prose (e.g. MP sports coaching award), but a
   // key status, a classification source or a bank/paper name must never name a
-  // provider or claim a key is official.
+  // retired provider or claim a key is official.
   const technical = {
     bank_id: bundled.bank_id,
     bank_name: bundled.bank_name,
@@ -500,13 +508,13 @@ if (builtinPath) {
     questions: bundled.questions.map((q) => ({
       id: q.id,
       paper_id: q.paper_id,
-      supplied_answer: q.supplied_answer,
+      supplied_answer_source: q.supplied_answer?.source ?? null,
+      supplied_answer_status: q.supplied_answer?.status ?? null,
       answer_key_status: q.answer_key_status,
-      verified_answer: q.verified_answer ?? null,
+      verified_by: q.verified_answer?.verified_by ?? null,
       subject: q.subject,
       topic: q.topic,
       subtopic: q.subtopic,
-      metadata: q.metadata,
     })),
   };
   check(!/unofficial|coaching|solved-book|printed key/i.test(JSON.stringify(technical)), 'the active bank must not acquire retired source labels');

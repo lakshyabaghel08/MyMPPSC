@@ -860,7 +860,7 @@ html.focus-fs-lock .focus-workspace.is-fullscreen {
 @media (prefers-reduced-motion: no-preference) {
   .focus-progress > span,
   .week-fill {
-    transition: width var(--dur-base) linear, height var(--dur-base) var(--ease-out);
+    transition: opacity var(--dur-base) linear;
   }
 
   .flip-colon { animation: flipColonPulse 2s ease-in-out infinite; }
