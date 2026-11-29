@@ -26,7 +26,7 @@
  */
 
 import { state } from '../../core/state.js';
-import { esc, confirmDialog, toast, evidenceMeter, screenHead, sheet, marginNote, segmented, metaLine, icon } from '../components.js';
+import { esc, confirmDialog, openModal, toast, evidenceMeter, screenHead, sheet, marginNote, segmented, metaLine, icon } from '../components.js';
 import { applicationDayKey, fmtPct, fmtDate, topicPracticeHref } from '../../core/util.js';
 import { loadAnalytics, studyPriorities } from '../../services/analytics.js';
 import * as testsSvc from '../../services/tests.js';
@@ -173,7 +173,11 @@ function heroBlock(unfinished, nextUp) {
         <h2 class="cc-hero-title"><a href="#/${esc(unfinished.href || '')}">${esc(unfinished.label)}</a></h2>
         ${metaLine([`Started ${esc(fmtDate(unfinished.startedAt || new Date().toISOString()))}`,`${answered} of ${total} answered`,unfinished.extra ? esc(unfinished.extra) : ''])}
         <div class="cc-hero-bar">${segmented([{ label: 'answered', value: answered, tone: 'ok' }, { label: 'left', value: Math.max(0, total - answered), tone: 'blank' }], { label: `${answered} of ${total} questions answered` })}</div>
-        <div class="cc-hero-actions"><a class="btn btn-primary cc-hero-cta" href="#/${esc(unfinished.href || '')}" aria-label="Resume — ${esc(unfinished.label)}">Resume session <span aria-hidden="true">→</span></a><span class="cc-hero-note">Right where you left off.</span></div>
+        <div class="cc-hero-actions">
+          <a class="btn btn-primary cc-hero-cta" href="#/${esc(unfinished.href || '')}" aria-label="Resume — ${esc(unfinished.label)}">Resume session <span aria-hidden="true">→</span></a>
+          <button class="btn cc-hero-end" type="button" data-action="end-unfinished" data-test-id="${esc(unfinished.testId || '')}" aria-label="End session — ${esc(unfinished.label)}">End session</button>
+          <span class="cc-hero-note">Right where you left off.</span>
+        </div>
       </div>${studyArtwork()}
     </section>`;
   }
@@ -402,6 +406,55 @@ export default {
         const button = ev.target.closest('[data-action]');
         if (!button || !root.contains(button)) return;
         const action = button.dataset.action;
+
+        if (action === 'end-unfinished') {
+          const option = renderedOptions.get('resume');
+          const testId = button.dataset.testId || option?.testId;
+          if (!testId) return;
+          const allOpen = await testsSvc.unfinishedTests();
+          const target = allOpen.find((t) => t.id === testId) || (await testsSvc.loadTest(testId));
+          if (!target) {
+            await ctx.refresh();
+            return;
+          }
+          const extraCount = Math.max(0, allOpen.length - 1);
+          let choice = 'cancel';
+          if (extraCount > 0) {
+            choice = await openModal({
+              title: 'End unfinished session?',
+              body: `<p>Ending <strong>${esc(target.label || 'this session')}</strong> will discard it without scoring or affecting your stats. You also have ${extraCount} other session(s) in progress.</p>`,
+              actions: [
+                { label: 'Keep it', value: 'cancel' },
+                { label: `End all ${allOpen.length}`, tone: 'btn-quiet', value: 'all' },
+                { label: 'End this session', tone: 'btn-danger', value: 'one' },
+              ],
+            });
+          } else {
+            const ok = await confirmDialog({
+              title: 'End unfinished session?',
+              message: `Ending <strong>${esc(target.label || 'this session')}</strong> will discard it without scoring or affecting your stats, so you can start fresh.`,
+              confirmLabel: 'End session',
+              cancelLabel: 'Keep it',
+              danger: true,
+            });
+            choice = ok ? 'one' : 'cancel';
+          }
+          if (choice !== 'one' && choice !== 'all') return;
+          button.disabled = true;
+          try {
+            if (choice === 'all') {
+              await Promise.all(allOpen.map((t) => testsSvc.abandonTest(t)));
+              toast(`Ended ${allOpen.length} unfinished session(s).`, 'info');
+            } else {
+              await testsSvc.abandonTest(target);
+              toast('Unfinished session ended.', 'info');
+            }
+            await ctx.refresh();
+          } finally {
+            button.disabled = false;
+          }
+          return;
+        }
 
         if (action === 'start-option') {
           // The descriptor the row was painted from — same pool, same count.

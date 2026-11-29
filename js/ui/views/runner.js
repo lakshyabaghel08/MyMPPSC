@@ -45,6 +45,7 @@ import {
   langAttr,
   toast,
   openModal,
+  confirmDialog,
 } from '../components.js';
 import { getQuestions } from '../../services/questions.js';
 import * as tests from '../../services/tests.js';
@@ -367,6 +368,7 @@ function markup() {
       <button class="quiet-action runner-index-btn" type="button" data-action="palette-toggle" aria-expanded="false" aria-controls="runnerSide" aria-label="Open the question index">Index <span class="runner-palette-progress" id="paletteSummary">${counts.answered}/${counts.total}</span></button>
       <button class="btn btn-sm btn-quiet" type="button" data-action="focus-mode" aria-pressed="${isFocusMode}" title="Distraction-free reading (D)">${isFocusMode ? 'Exit focus' : 'Focus'}</button>
       <button class="btn btn-sm btn-quiet" type="button" data-action="pause">${test.status === 'paused' ? 'Resume' : 'Pause'}</button>
+      <button class="btn btn-sm btn-quiet" type="button" data-action="abandon" title="Discard this session without scoring">End</button>
       <button class="btn btn-primary btn-sm" type="button" data-action="submit">Submit</button>
       <button class="btn btn-sm btn-icon kbd-legend-toggle" type="button" data-action="kbd-legend" aria-expanded="${Boolean(session.legendOpen)}" aria-controls="runnerKbdLegend" aria-label="Keyboard shortcuts" title="Keyboard shortcuts">?</button>
     </div>
@@ -871,6 +873,23 @@ function attach(ctx, root, { keepTimer = false } = {}) {
           paintAll(root);
         } else if (action === 'print') {
           window.print?.();
+        } else if (action === 'abandon') {
+          const test = session.test;
+          const ok = await confirmDialog({
+            title: 'End this session?',
+            message: 'This discards the current sitting without scoring or recording attempts, so you can start a new session.',
+            confirmLabel: 'End session',
+            cancelLabel: 'Keep working',
+            danger: true,
+          });
+          if (!ok) return;
+          await tests.abandonTest(test);
+          if (session.ticker) clearInterval(session.ticker);
+          session.ticker = null;
+          document.body?.classList.remove('runner-focus');
+          document.body?.classList.remove('palette-open');
+          toast('Session ended.', 'info');
+          ctx.navigate('dashboard');
         } else if (action === 'pause') {
           const test = session.test;
           if (test.status === 'paused') {
